@@ -1,8 +1,12 @@
 
-from fastapi import FastAPI
+import os
+import secrets
+from fastapi import FastAPI, Header, HTTPException
 from youtubesearchpython import VideosSearch
 
 app = FastAPI(title="SMART MUSIC API")
+
+API_KEY = os.getenv("SMART_API_KEY", "")
 
 @app.get("/")
 async def home():
@@ -16,7 +20,16 @@ async def health():
     return {"status": "ok"}
 
 @app.get("/search")
-async def search_song(query: str):
+async def search_song(
+    query: str,
+    x_api_key: str = Header(default="")
+):
+    if not API_KEY or not secrets.compare_digest(x_api_key, API_KEY):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid API key"
+        )
+
     try:
         search = VideosSearch(query, limit=5)
         results = search.result().get("result", [])
@@ -33,11 +46,5 @@ async def search_song(query: str):
                 }
                 for v in results
             ]
-        }
-
     except Exception as e:
-        return {
-            "status": "error",
-            "message": str(e)
-        }
-      
+        raise HTTPException(status_code=500, detail=str(e))
